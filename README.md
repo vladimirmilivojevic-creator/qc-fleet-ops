@@ -7,16 +7,20 @@ health checks, alerting with flapping protection, canary rollouts with automatic
 backups with restore tests and a public status page with uptime and MTTR.
 
 [![CI](https://github.com/vladimirmilivojevic-creator/qc-fleet-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/vladimirmilivojevic-creator/qc-fleet-ops/actions/workflows/ci.yml)
+![Coverage](https://img.shields.io/badge/coverage-99%25-brightgreen)
 [![Live demo](https://img.shields.io/badge/live%20demo-online-22c55e?logo=vercel&logoColor=white)](https://qc-fleet-ops.vercel.app)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Ansible](https://img.shields.io/badge/Ansible-EE0000?logo=ansible&logoColor=white)
 ![Terraform](https://img.shields.io/badge/Terraform-Proxmox-7B42BC?logo=terraform&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 ### [▶ Open the live demo](https://qc-fleet-ops.vercel.app)
+
+[API docs](https://qc-fleet-ops-api.vercel.app/docs) · [Status page](https://qc-fleet-ops.vercel.app/status) · [How it works](#how-the-pieces-work)
 
 One click logs you in as an operator. Start the simulated outage and watch the alert fire about 15 seconds later.
 
@@ -28,10 +32,12 @@ One click logs you in as an operator. Start the simulated outage and watch the a
 
 ## Contents
 
+- [Highlights](#highlights)
 - [What it does](#what-it-does)
 - [Try the demo in two minutes](#try-the-demo-in-two-minutes)
 - [Screenshots](#screenshots)
 - [Architecture](#architecture)
+- [Tech stack](#tech-stack)
 - [How the pieces work](#how-the-pieces-work)
 - [Infrastructure as code](#infrastructure-as-code)
 - [Tests and CI](#tests-and-ci)
@@ -39,6 +45,15 @@ One click logs you in as an operator. Start the simulated outage and watch the a
 - [API](#api)
 - [Design decisions](#design-decisions)
 - [Project structure](#project-structure)
+- [Roadmap](#roadmap)
+
+## Highlights
+
+| 🚨 Alerting | 🐤 Canary rollouts | 💾 Backups |
+| --- | --- | --- |
+| Threshold rules, fire after N bad checks, flapping protection, Slack and Discord messages through an outbox. | Lab canary first, manual approval, one system per wave, automatic rollback on a failed health check. | Real archives with sha256 manifests, daily + weekly retention, a daily restore test that can fail. |
+| **📈 Status page** | **🛠 Infrastructure as code** | **✅ Tested** |
+| Public uptime (24 h / 7 d / 30 d) and MTTR per system, 30-day bars, incident history. | Terraform for Proxmox VE and Ansible playbooks, validated in CI with `ansible-lint --profile production`. | 67 backend tests on PostgreSQL (99 % coverage), Playwright end-to-end, Docker smoke test. |
 
 ## What it does
 
@@ -79,6 +94,12 @@ with its 10 MHz reference clock), a **top-of-rack switch** and a **PDU** (power,
 
 Password for all three: `demo1234`. Faults clear by themselves after about two minutes.
 
+> [!NOTE]
+> The demo runs on free tiers (Vercel Functions and a Neon database that scales to zero). The first request after a
+> quiet period can take a few seconds while the database wakes up; the login page shows "Waking up the API…" until
+> it answers. The simulation does not run while nobody is looking, so the first visit skips the quiet time instead
+> of replaying hours of ticks.
+
 ## Screenshots
 
 | Fleet during the outage | System detail with sparklines |
@@ -111,6 +132,19 @@ flowchart TB
 
 The same stack runs on one machine with `docker compose up` (PostgreSQL, API, dashboard). Terraform describes
 where it would run in a real data center: VMs on Proxmox VE next to the quantum computers.
+
+## Tech stack
+
+| Layer | Technology | Why |
+| --- | --- | --- |
+| API | Python 3.12, FastAPI, Pydantic v2, async SQLAlchemy 2.0, Alembic | Typed request/response models, async database access, migrations checked in CI |
+| Database | PostgreSQL (Neon in the demo, `postgres:17` in Docker) | Row-level claims with `UPDATE ... RETURNING` for ticks and notifications |
+| Dashboard | Next.js 16 (App Router), React 19, TanStack Query, Tailwind CSS 4 | Polls every 4 s, so the outage is visible without a refresh |
+| Auth | JWT (PyJWT), bcrypt, three roles | Role checks as FastAPI dependencies |
+| Notifications | Slack Block Kit, Discord embeds | Dry run without a webhook, so the payload is visible in the demo |
+| Metrics | Prometheus text format at `/metrics` | Can be scraped by an existing Prometheus |
+| IaC | Terraform (`bpg/proxmox`), Ansible (`ansible-lint` production profile) | Validated in CI only |
+| CI/CD | GitHub Actions, Docker Compose, Playwright | Five jobs on every push; Vercel deploys `main` |
 
 ## How the pieces work
 
@@ -204,7 +238,20 @@ real hardware.
 | **Docker** | Builds both images, starts the whole stack with `docker compose up --wait`, smoke-tests it and runs the Ansible dynamic inventory against the running API. |
 | **Infra** | `terraform fmt/init/validate` and `ansible-lint` + syntax check. |
 
+```mermaid
+flowchart LR
+    push(["git push"]) --> backend["Backend<br/>ruff, migrations, pytest on PostgreSQL"]
+    push --> frontend["Frontend<br/>ESLint, tsc, Prettier, build"]
+    push --> e2e["End-to-end<br/>Playwright + real API"]
+    push --> docker["Docker<br/>compose up, smoke test, inventory"]
+    push --> infra["Infra<br/>terraform validate, ansible-lint"]
+    push --> vercel(["Vercel deploys main"])
+```
+
 ## Run it locally
+
+<details>
+<summary><b>With Docker or without it (SQLite, no setup)</b></summary>
 
 With Docker:
 
@@ -229,6 +276,8 @@ npm run test:e2e                          # Playwright (starts the API itself)
 
 Configuration is in [`backend/.env.example`](backend/.env.example). Set `SLACK_WEBHOOK_URL` or
 `DISCORD_WEBHOOK_URL` to send real messages.
+
+</details>
 
 ## API
 
@@ -261,6 +310,16 @@ Interactive docs: [`/docs`](https://qc-fleet-ops-api.vercel.app/docs). Main endp
 - **Same rules in the app and in Ansible.** Canary, approval, one host at a time, rollback on a failed check:
   the dashboard shows the process, the playbook does it on real hosts.
 
+Problems met while building it:
+
+- **Two requests, one tick.** Without a claim, two dashboards polling at the same moment would both simulate the
+  same tick and fire every alert twice. The fix is the conditional `UPDATE ... WHERE tick = :old`; a test that sends two requests
+  in parallel runs on PostgreSQL in CI (SQLite cannot reproduce it, so it is skipped there).
+- **`switchs`.** The dynamic inventory first built group names as `kind + "s"`, which gave `switchs`, so
+  `group_vars/switches.yml` would silently never apply. Groups now come from an explicit mapping, and a test checks it.
+- **The infra job.** `ansible==15.1.0` needs Python 3.13; the first CI run of the infra job failed on Python 3.12
+  before any playbook was checked. The job now pins Python 3.13.
+
 ## Project structure
 
 ```
@@ -278,6 +337,21 @@ docker-compose.yml      PostgreSQL + API + dashboard
 .github/workflows/      CI
 ```
 
+## Roadmap
+
+- [x] Health checks, metrics and threshold alerts with flapping protection
+- [x] Slack and Discord notifications through an outbox
+- [x] Canary rollouts with approval and automatic rollback
+- [x] Backups with retention and restore tests
+- [x] Public status page with uptime and MTTR
+- [x] Terraform (Proxmox VE) and Ansible, validated in CI
+- [ ] Maintenance windows that silence alerts on a schedule
+- [ ] SNMP traps from switches and PDUs as an extra input
+- [ ] Prometheus Alertmanager as an optional alert sink
+- [ ] Network documentation page generated from the inventory (VLANs, ports, IPs)
+
 ## License
 
 [MIT](LICENSE) © Vladimir Milivojevic
+
+<div align="center"><sub>Built by <b>Vladimir Milivojevic</b> · <a href="https://github.com/vladimirmilivojevic-creator">github.com/vladimirmilivojevic-creator</a></sub></div>
