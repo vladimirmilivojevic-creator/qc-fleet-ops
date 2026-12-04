@@ -92,7 +92,7 @@ Password for all three: `demo1234`. Faults clear by themselves after about two m
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     user["Operator browser"] --> web["Next.js dashboard<br/>Vercel"]
     anyone["Anyone"] -->|"status page"| web
     web -->|"REST + JWT"| routes
