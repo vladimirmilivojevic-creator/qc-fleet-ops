@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import Sparkline from "@/components/Sparkline";
 import { Badge, Card, Empty, ErrorMessage, Loading, PageTitle, Stat, StatusBadge } from "@/components/ui";
-import { formatDateTime, formatTime, KEY_METRIC, KIND_LABEL, nodeSummary } from "@/lib/format";
+import { formatDateTime, formatTime, KEY_METRIC, KIND_LABEL, nodeSummary, summaryColor } from "@/lib/format";
 import { LIVE, useApi } from "@/lib/hooks";
 import type { FleetNode, MetricSample, SystemDetail } from "@/lib/types";
 
@@ -108,7 +108,7 @@ function NodeRow({ node }: { node: FleetNode }) {
           {node.latency_ms !== null && ` · ${node.latency_ms} ms`}
         </p>
       </td>
-      <td className="pr-4 font-mono text-xs">{nodeSummary(node)}</td>
+      <td className={`pr-4 font-mono text-xs ${summaryColor(node)}`}>{nodeSummary(node)}</td>
       <td className="pr-4">
         <Sparkline values={values} threshold={key.threshold} />
         <p className="text-xs text-slate-400">

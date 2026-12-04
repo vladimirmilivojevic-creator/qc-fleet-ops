@@ -56,6 +56,13 @@ export function nodeSummary(node: FleetNode): string {
   }
 }
 
+/** Text colour for the readings summary: red when something is wrong. */
+export function summaryColor(node: FleetNode): string {
+  if (node.status === "down" || node.last_values.clock_locked === 0) return "font-semibold text-red-600";
+  if (node.status === "maintenance") return "text-sky-600";
+  return "text-slate-600";
+}
+
 export function formatBytes(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 }
