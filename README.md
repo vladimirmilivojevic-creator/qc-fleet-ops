@@ -148,12 +148,10 @@ stateDiagram-v2
     pending --> ok: good check
     pending --> firing: N bad checks in a row
     firing --> ok: N good checks in a row
-    note right of firing
-        Fired and cleared 4 times within 60 checks:
-        marked flapping, one message, then muted
-        until it calms down (one "stable" message)
-    end note
 ```
+
+On top of these states, an alert that fired and cleared 4 times within 60 checks is marked **flapping**:
+one "flapping" message, then silence, then one "stable" message when it calms down.
 
 All alert, uptime, MTTR and retention logic lives in pure functions in [`backend/app/domain.py`](backend/app/domain.py),
 so it is unit-tested without a database.
@@ -161,7 +159,7 @@ so it is unit-tested without a database.
 ### Staged rollout with automatic rollback
 
 ```mermaid
-flowchart LR
+flowchart TB
     start(["Start rollout"]) --> canary["Wave 0: lab canary<br/>install, reboot, health check"]
     canary -->|"healthy"| approve{"Operator approves?"}
     canary -->|"check fails"| rb["Roll back the node<br/>stop, notify"]
