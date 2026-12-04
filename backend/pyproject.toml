@@ -16,6 +16,8 @@ dependencies = [
     "pyjwt==2.15.1",
     "bcrypt==5.0.0",
     "httpx==0.28.1",
+    # Indirect dependency of fastapi. 1.46.0 changed get_logger() and breaks fastapi 0.163.1 at request time.
+    "opentelemetry-api==1.45.3",
 ]
 
 [tool.vercel.scripts]
