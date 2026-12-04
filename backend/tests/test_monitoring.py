@@ -178,7 +178,7 @@ def test_long_idle_period_is_skipped(client, run_db, monkeypatch):
     async def last_event(db):
         return await db.scalar(select(Event).order_by(Event.id.desc()).limit(1))
 
-    assert "quiet minutes skipped" in run_db(last_event).message
+    assert "of quiet time skipped" in run_db(last_event).message
 
 
 def test_requests_advance_the_clock_when_enabled(client, viewer, run_db, monkeypatch):

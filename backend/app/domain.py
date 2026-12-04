@@ -67,6 +67,17 @@ def evaluate_alert(
     return AlertState(state, flapping, bad, good, changes), notify
 
 
+def format_gap(seconds: int) -> str:
+    """Human-readable length of a gap: 45 s, 12 min, 3.5 h, 2 days."""
+    if seconds < 120:
+        return f"{seconds} s"
+    if seconds < 2 * 3600:
+        return f"{seconds // 60} min"
+    if seconds < 2 * 86400:
+        return f"{seconds / 3600:.1f} h"
+    return f"{seconds // 86400} days"
+
+
 def system_status(firing_severities: list[str], in_maintenance: bool) -> str:
     """Status shown on the dashboard and the public status page."""
     if "critical" in firing_severities:

@@ -135,3 +135,11 @@ def test_plan_waves_without_lab_uses_first_production_node_as_canary():
 )
 def test_normalize_database_url(url, expected):
     assert normalize_database_url(url) == expected
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"),
+    [(45, "45 s"), (600, "10 min"), (12_600, "3.5 h"), (3 * 86400, "3 days")],
+)
+def test_format_gap(seconds, text):
+    assert domain.format_gap(seconds) == text

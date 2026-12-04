@@ -17,6 +17,7 @@ from sqlalchemy.orm import selectinload
 from app import activity, backups, monitoring, rollouts, simulator
 from app.config import settings
 from app.db import utcnow
+from app.domain import format_gap
 from app.models import (
     Alert,
     AlertRule,
@@ -95,7 +96,7 @@ async def advance_fleet(db: AsyncSession, now: datetime | None = None) -> int:
             db,
             old_clock + skipped * tick_length(),
             "simulation",
-            f"Simulation resumed: {skipped * settings.sim_tick_seconds / 60:.0f} quiet minutes skipped",
+            f"Simulation resumed: {format_gap(skipped * settings.sim_tick_seconds)} of quiet time skipped",
         )
 
     for tick in range(old_tick + skipped + 1, old_tick + due + 1):
