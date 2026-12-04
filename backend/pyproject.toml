@@ -1,0 +1,44 @@
+[project]
+name = "qc-fleet-ops-api"
+version = "1.0.0"
+requires-python = ">=3.12"
+# Same pins as requirements.txt (Docker and CI install from that file; Vercel may read either).
+dependencies = [
+    "fastapi==0.163.1",
+    "uvicorn[standard]==0.54.0",
+    "sqlalchemy[asyncio]==2.0.57",
+    "asyncpg==0.32.0",
+    "aiosqlite==0.22.1",
+    "alembic==1.20.1",
+    "pydantic==2.14.3",
+    "pydantic-settings==2.16.3",
+    "python-multipart==0.0.34",
+    "pyjwt==2.15.1",
+    "bcrypt==5.0.0",
+    "httpx==0.28.1",
+]
+
+[tool.vercel.scripts]
+# Vercel build step: migrations + demo data (same as the Docker CMD)
+build = "python -m app.prestart"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=app --cov-report=term-missing --cov-fail-under=85"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+# the local alembic/ folder would otherwise make the alembic package look first-party
+known-third-party = ["alembic"]
+
+[tool.coverage.run]
+concurrency = ["greenlet", "thread"]  # SQLAlchemy async runs on greenlets
+omit = ["app/prestart.py"]  # entry point script, exercised by the e2e job
