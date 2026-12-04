@@ -1,0 +1,81 @@
+---
+# One control PC: switch the "current" symlink to the new release, restart the
+# ARTIQ master and run the health check. On failure: switch back and fail the host.
+
+- name: Check that a version was given
+  ansible.builtin.assert:
+    that: control_pc_version is defined
+    fail_msg: "Pass the release, e.g. -e control_pc_version=2026.12.0"
+
+- name: Read the running release
+  ansible.builtin.stat:
+    path: "{{ control_pc_current_link }}"
+  register: control_pc_current
+
+- name: Update with automatic rollback
+  vars:
+    control_pc_previous: "{{ control_pc_current.stat.lnk_source | default('') }}"
+  block:
+    - name: Download and unpack release {{ control_pc_version }}
+      ansible.builtin.unarchive:
+        src: "{{ control_pc_release_url }}"
+        dest: "{{ control_pc_releases_dir }}"
+        remote_src: true
+        mode: "u=rwX,g=rX,o=rX"
+        creates: "{{ control_pc_releases_dir }}/{{ control_pc_version }}"
+
+    - name: Switch to release {{ control_pc_version }}
+      ansible.builtin.file:
+        src: "{{ control_pc_releases_dir }}/{{ control_pc_version }}"
+        dest: "{{ control_pc_current_link }}"
+        state: link
+        force: true
+
+    - name: Restart the ARTIQ master
+      ansible.builtin.systemd_service:
+        name: "{{ control_pc_service }}"
+        state: restarted
+
+    - name: Wait until the master accepts connections
+      ansible.builtin.wait_for:
+        port: "{{ control_pc_master_port }}"
+        timeout: 60
+
+    - name: Run the post-update health check
+      ansible.builtin.command:
+        argv:
+          - "{{ control_pc_health_check }}"
+          - --timeout
+          - "30"
+      changed_when: false
+
+  rescue:
+    - name: Switch back to the previous release
+      ansible.builtin.file:
+        src: "{{ control_pc_previous }}"
+        dest: "{{ control_pc_current_link }}"
+        state: link
+        force: true
+      when: control_pc_previous | length > 0
+
+    - name: Restart the ARTIQ master on the previous release
+      ansible.builtin.systemd_service:
+        name: "{{ control_pc_service }}"
+        state: restarted
+
+    - name: Tell the team
+      ansible.builtin.uri:
+        url: "{{ slack_webhook_url }}"
+        method: POST
+        body_format: json
+        body:
+          text: >-
+            :rotating_light: {{ inventory_hostname }}: {{ control_pc_version }} failed its health check,
+            rolled back to {{ control_pc_previous | basename }}
+      delegate_to: localhost
+      become: false
+      when: slack_webhook_url | length > 0
+
+    - name: Stop the rollout
+      ansible.builtin.fail:
+        msg: "{{ control_pc_version }} failed on {{ inventory_hostname }} and was rolled back. Remaining hosts are not touched."

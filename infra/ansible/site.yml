@@ -1,0 +1,8 @@
+---
+# Baseline for every Linux host: admin users and keys, SSH hardening, time sync.
+#   ansible-playbook site.yml --limit lab   # try on the lab system first
+- name: Apply the baseline to Linux hosts
+  hosts: management:control_pcs
+  become: true
+  roles:
+    - role: baseline

@@ -1,0 +1,4 @@
+---
+ansible_user: ops
+fleet_ops_db_name: fleet
+fleet_ops_dump_dir: /var/backups/fleet-ops

@@ -1,0 +1,80 @@
+---
+# Daily restore test: a backup counts only when it has been restored.
+#   1. restic check reads back a sample of the repository data,
+#   2. the newest database dump is restored into a scratch database,
+#   3. the row counts of the main tables must be above zero.
+# The scratch database and files are removed whatever the outcome.
+
+- name: Restore test of the Fleet Ops database backup
+  hosts: fleet_ops
+  become: true
+  vars:
+    restore_dir: /var/tmp/restore-test
+    restore_db: fleet_restore_test
+    restore_tables: [systems, nodes, alert_rules, releases]
+    restic_env:
+      RESTIC_REPOSITORY: "{{ restic_repository_base }}/fleet-ops-db"
+      RESTIC_PASSWORD_FILE: "{{ restic_password_file }}"
+  tasks:
+    - name: Restore and verify
+      block:
+        - name: Verify repository integrity on a 5 % data sample
+          ansible.builtin.command:
+            argv: [restic, check, --read-data-subset=5%]
+          environment: "{{ restic_env }}"
+          changed_when: false
+
+        - name: Restore the newest dump
+          ansible.builtin.command:
+            argv: [restic, restore, latest, --tag, database, --target, "{{ restore_dir }}"]
+          environment: "{{ restic_env }}"
+          changed_when: true
+
+        - name: Create the scratch database
+          ansible.builtin.command:
+            argv: [createdb, "{{ restore_db }}"]
+          become: true
+          become_user: postgres
+          changed_when: true
+
+        - name: Load the dump into the scratch database
+          ansible.builtin.command:
+            argv:
+              - pg_restore
+              - --no-owner
+              - "--dbname={{ restore_db }}"
+              - "{{ restore_dir }}{{ fleet_ops_dump_dir }}/{{ fleet_ops_db_name }}.dump"
+          become: true
+          become_user: postgres
+          changed_when: true
+
+        - name: Count rows in the main tables
+          ansible.builtin.command:
+            argv: [psql, --no-psqlrc, --tuples-only, --no-align, "--dbname={{ restore_db }}", "--command=SELECT count(*) FROM {{ item }}"]
+          become: true
+          become_user: postgres
+          loop: "{{ restore_tables }}"
+          register: restore_counts
+          changed_when: false
+
+        - name: Every table must contain data
+          ansible.builtin.assert:
+            that: item.stdout | int > 0
+            fail_msg: "Restore test FAILED: table {{ item.item }} is empty in the restored backup"
+            success_msg: "{{ item.item }}: {{ item.stdout }} rows"
+          loop: "{{ restore_counts.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+      always:
+        - name: Drop the scratch database
+          ansible.builtin.command:
+            argv: [dropdb, --if-exists, "{{ restore_db }}"]
+          become: true
+          become_user: postgres
+          changed_when: true
+
+        - name: Remove the restored files
+          ansible.builtin.file:
+            path: "{{ restore_dir }}"
+            state: absent

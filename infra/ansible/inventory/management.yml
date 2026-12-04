@@ -1,0 +1,16 @@
+---
+# VMs created by infra/terraform (see the "ansible_inventory" output there).
+management:
+  children:
+    fleet_ops:
+      hosts:
+        fleet-ops-01:
+          ansible_host: 10.20.0.10
+    backup_servers:
+      hosts:
+        backup-01:
+          ansible_host: 10.20.0.20
+    lab_vms:
+      hosts:
+        lab-cpc-sim-01:
+          ansible_host: 10.20.0.30

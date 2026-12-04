@@ -1,0 +1,95 @@
+---
+# Nightly backups with restic. Retention matches the Fleet Ops backup jobs:
+#   database 7 daily / 4 weekly, control PC configs 14 / 8, switch configs 7 / 4.
+# Proof that a backup works is the restore test: playbooks/restore-test.yml.
+
+- name: Back up the Fleet Ops database
+  hosts: fleet_ops
+  become: true
+  vars:
+    restic_env:
+      RESTIC_REPOSITORY: "{{ restic_repository_base }}/fleet-ops-db"
+      RESTIC_PASSWORD_FILE: "{{ restic_password_file }}"
+  tasks:
+    - name: Create the dump folder
+      ansible.builtin.file:
+        path: "{{ fleet_ops_dump_dir }}"
+        state: directory
+        owner: postgres
+        group: postgres
+        mode: "0700"
+
+    - name: Dump the database (custom format, restorable with pg_restore)
+      ansible.builtin.command:
+        argv: [pg_dump, --format=custom, "--file={{ fleet_ops_dump_dir }}/{{ fleet_ops_db_name }}.dump", "{{ fleet_ops_db_name }}"]
+      become: true
+      become_user: postgres
+      changed_when: true
+
+    - name: Send the dump to the restic repository
+      ansible.builtin.command:
+        argv: [restic, backup, --tag, database, --host, "{{ inventory_hostname }}", "{{ fleet_ops_dump_dir }}"]
+      environment: "{{ restic_env }}"
+      changed_when: true
+
+    - name: Apply retention (keep 7 daily, 4 weekly)
+      ansible.builtin.command:
+        argv: [restic, forget, --tag, database, --keep-daily, "7", --keep-weekly, "4", --prune]
+      environment: "{{ restic_env }}"
+      changed_when: true
+
+- name: Back up control PC configuration and calibration
+  hosts: control_pcs
+  become: true
+  vars:
+    restic_env:
+      RESTIC_REPOSITORY: "{{ restic_repository_base }}/control-pcs"
+      RESTIC_PASSWORD_FILE: "{{ restic_password_file }}"
+  tasks:
+    - name: Back up chrony, ARTIQ device database and calibration files
+      ansible.builtin.command:
+        argv: "{{ ['restic', 'backup', '--tag', 'configs', '--host', inventory_hostname] + control_pc_backup_paths }}"
+      environment: "{{ restic_env }}"
+      changed_when: true
+
+    - name: Apply retention (keep 14 daily, 8 weekly)
+      ansible.builtin.command:
+        argv: [restic, forget, --tag, configs, --host, "{{ inventory_hostname }}", --keep-daily, "14", --keep-weekly, "8", --prune]
+      environment: "{{ restic_env }}"
+      changed_when: true
+
+- name: Save switch running-configs
+  hosts: switches
+  gather_facts: false
+  tasks:
+    - name: Read the running configuration
+      ansible.netcommon.cli_command:
+        command: show running-config
+      register: switch_config
+
+    - name: Store it on the Fleet Ops server
+      ansible.builtin.copy:
+        content: "{{ switch_config.stdout }}\n"
+        dest: "/var/backups/switch-configs/{{ inventory_hostname }}.cfg"
+        mode: "0600"
+      delegate_to: fleet-ops-01
+
+- name: Back up the switch configs folder
+  hosts: fleet_ops
+  become: true
+  vars:
+    restic_env:
+      RESTIC_REPOSITORY: "{{ restic_repository_base }}/switch-configs"
+      RESTIC_PASSWORD_FILE: "{{ restic_password_file }}"
+  tasks:
+    - name: Send the switch configs to the restic repository
+      ansible.builtin.command:
+        argv: [restic, backup, --tag, switch-configs, /var/backups/switch-configs]
+      environment: "{{ restic_env }}"
+      changed_when: true
+
+    - name: Apply retention (keep 7 daily, 4 weekly)
+      ansible.builtin.command:
+        argv: [restic, forget, --tag, switch-configs, --keep-daily, "7", --keep-weekly, "4", --prune]
+      environment: "{{ restic_env }}"
+      changed_when: true

@@ -1,0 +1,12 @@
+---
+ansible_user: ops
+control_pc_releases_dir: /opt/qc-control/releases
+control_pc_current_link: /opt/qc-control/current
+control_pc_release_url: "https://artifacts.dc.local/qc-control/qc-control-{{ control_pc_version }}.tar.gz"
+control_pc_service: artiq_master
+control_pc_master_port: 3251
+control_pc_health_check: /opt/qc-control/current/bin/health-check
+control_pc_backup_paths:
+  - /etc/chrony
+  - /opt/qc-control/current/device_db.py
+  - /var/lib/qc-control/calibration

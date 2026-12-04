@@ -1,0 +1,37 @@
+---
+# Staged update of the control PC software, with the same rules as the Fleet Ops
+# rollout engine:
+#   1. the lab system first (canary),
+#   2. a person confirms, then one production system at a time,
+#   3. a failed health check rolls that host back and stops the whole run.
+#
+#   ansible-playbook playbooks/update-control-pcs.yml -e control_pc_version=2026.12.0
+
+- name: Canary - update the lab control PC
+  hosts: control_pcs:&lab
+  become: true
+  serial: 1
+  max_fail_percentage: 0
+  any_errors_fatal: true
+  tasks:
+    - name: Update, verify and roll back on failure
+      ansible.builtin.include_tasks: tasks/update-host.yml
+
+- name: Wait for approval
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Ask before touching production
+      ansible.builtin.pause:
+        prompt: "Canary is healthy on {{ control_pc_version }}. Press Enter to update production, Ctrl+C then A to stop"
+      when: not (auto_approve | default(false) | bool)
+
+- name: Production - one quantum computer at a time
+  hosts: control_pcs:&production
+  become: true
+  serial: 1
+  max_fail_percentage: 0
+  any_errors_fatal: true
+  tasks:
+    - name: Update, verify and roll back on failure
+      ansible.builtin.include_tasks: tasks/update-host.yml

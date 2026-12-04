@@ -1,0 +1,13 @@
+---
+# Time: control PCs timestamp every experiment shot, so all hosts follow the
+# data center's GPS-disciplined NTP servers.
+ntp_servers:
+  - ntp1.dc.local
+  - ntp2.dc.local
+
+# restic repositories live on the backup server (SFTP over the management network)
+restic_repository_base: sftp:restic@backup-01:/srv/restic
+restic_password_file: /etc/restic/password
+
+# Leave empty to skip chat messages (the same webhook the Fleet Ops API uses)
+slack_webhook_url: ""

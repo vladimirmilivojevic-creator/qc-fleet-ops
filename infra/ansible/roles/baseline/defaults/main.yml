@@ -1,0 +1,12 @@
+---
+baseline_admins:
+  - name: ops
+    key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOnlyReplaceMe ops@fleet-ops"
+baseline_packages:
+  - chrony
+  - restic
+  - rsync
+  - jq
+baseline_ntp_servers: "{{ ntp_servers }}"
+# Control PCs only change through the staged update playbook, never on their own
+baseline_unattended_upgrades: "{{ 'control_pcs' not in group_names }}"
