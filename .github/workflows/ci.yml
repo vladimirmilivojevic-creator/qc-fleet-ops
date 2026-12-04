@@ -141,7 +141,7 @@ jobs:
           terraform validate
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13" # ansible 15 needs Python 3.13+
       - run: pip install ansible==15.1.0 ansible-lint==26.11.1
       - name: Ansible lint (production profile) and syntax check
         working-directory: infra/ansible
