@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (ignored by git). The API token goes in an environment variable:
+#   export TF_VAR_proxmox_api_token='terraform@pve!fleet=...'
+proxmox_endpoint = "https://pve01.dc.local:8006/"
+proxmox_insecure = true
+proxmox_node     = "pve01"
+template_vm_id   = 9000
+ssh_public_keys  = ["ssh-ed25519 AAAA... ops@laptop"]
