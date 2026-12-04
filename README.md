@@ -94,19 +94,19 @@ Password for all three: `demo1234`. Faults clear by themselves after about two m
 ```mermaid
 flowchart LR
     user["Operator browser"] --> web["Next.js dashboard<br/>Vercel"]
-    public["Anyone"] --> status["Status page /status"]
-    status --> web
-    web -->|"REST + JWT"| api["FastAPI<br/>Vercel Functions, fra1"]
-    api --> db[("PostgreSQL<br/>Neon, Frankfurt")]
-    api -->|"outbox, after commit"| chat["Slack / Discord<br/>webhooks"]
-    prom["Prometheus"] -->|"scrape /metrics"| api
-    ansible["Ansible"] -->|"dynamic inventory"| api
-    subgraph sim["Inside the API"]
-        clock["Simulated clock<br/>5 s ticks"] --> checks["Health checks"] --> alerts["Alert engine"] --> incidents["Incidents"]
+    anyone["Anyone"] -->|"status page"| web
+    web -->|"REST + JWT"| routes
+    prom["Prometheus"] -->|"scrape /metrics"| routes
+    ansible["Ansible"] -->|"dynamic inventory"| routes
+    subgraph backend["FastAPI on Vercel Functions, fra1"]
+        routes["API routes"] --> clock["Simulated clock<br/>5 s ticks"]
+        clock --> checks["Health checks"] --> alerts["Alert engine"] --> incidents["Incidents"]
         clock --> rollouts["Rollout engine"]
         clock --> backups["Backup scheduler"]
+        alerts --> outbox["Notification outbox"]
     end
-    api --- sim
+    routes --> db[("PostgreSQL<br/>Neon, Frankfurt")]
+    outbox -->|"after commit"| chat["Slack / Discord<br/>webhooks"]
 ```
 
 The same stack runs on one machine with `docker compose up` (PostgreSQL, API, dashboard). Terraform describes
