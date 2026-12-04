@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import ActivityFeed from "@/components/ActivityFeed";
 import AppShell from "@/components/AppShell";
 import SystemCard from "@/components/SystemCard";
@@ -60,8 +61,10 @@ function FleetOverview() {
 }
 
 function OutageControl({ running }: { running: boolean }) {
-  const { can } = useAuth();
+  const { can, logout } = useAuth();
+  const router = useRouter();
   const start = useAction();
+  const reset = useAction();
 
   return (
     <Card className="mb-6 border-indigo-200 bg-indigo-50/60">
@@ -81,19 +84,41 @@ function OutageControl({ running }: { running: boolean }) {
             </p>
           )}
         </div>
-        {can("admin", "operator") ? (
-          <Button
-            testId="start-outage"
-            disabled={running || start.isPending}
-            onClick={() => start.mutate({ path: "/api/simulation/outage" })}
-          >
-            {running ? "Outage running…" : "▶ Start simulated outage"}
-          </Button>
-        ) : (
-          <Pill tone="slate">Log in as operator to start it</Pill>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {can("admin") && (
+            <Button
+              variant="secondary"
+              disabled={reset.isPending}
+              onClick={() =>
+                // The reset recreates the demo users too, so the current session ends.
+                reset.mutate(
+                  { path: "/api/simulation/reset" },
+                  {
+                    onSuccess: () => {
+                      logout();
+                      router.replace("/login");
+                    },
+                  },
+                )
+              }
+            >
+              {reset.isPending ? "Resetting…" : "Reset demo"}
+            </Button>
+          )}
+          {can("admin", "operator") ? (
+            <Button
+              testId="start-outage"
+              disabled={running || start.isPending}
+              onClick={() => start.mutate({ path: "/api/simulation/outage" })}
+            >
+              {running ? "Outage running…" : "▶ Start simulated outage"}
+            </Button>
+          ) : (
+            <Pill tone="slate">Log in as operator to start it</Pill>
+          )}
+        </div>
       </div>
-      <ErrorMessage error={start.error} />
+      <ErrorMessage error={start.error ?? reset.error} />
     </Card>
   );
 }
